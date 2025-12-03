@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Grammar Gauntlet</title>
+<style>
+  :root{
+    --bg:#071026; --card:#0f2a44; --accent:#3ec2ff; --glass:rgba(255,255,255,0.06);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,Segoe UI,Roboto,Arial,sans-serif;
+    background:linear-gradient(180deg,var(--bg),#021223);color:#e6f7ff;
+    display:flex;flex-direction:column;min-height:100vh;align-items:center}
+  header{width:100%;max-width:1100px;padding:18px;display:flex;gap:16px;align-items:center}
+  .logo{display:flex;align-items:center;gap:14px}
+  .logo img{width:84px;height:84px;object-fit:cover;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,0.6)}
+  h1{font-size:26px;margin:0}
+  .slogan{font-size:13px;opacity:.95}
+
+  main{width:100%;max-width:1100px;padding:18px;display:grid;grid-template-columns:360px 1fr;gap:18px}
+  .panel{background:linear-gradient(180deg,var(--card),#07243a);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,0.6)}
+
+  .left{display:flex;flex-direction:column;gap:12px}
+  .instructions h2{margin:4px 0 8px}
+  .scoreBox{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:var(--glass)}
+  .startBtn{padding:10px 14px;border-radius:10px;border:none;background:var(--accent);color:#012330;font-weight:700;cursor:pointer}
+  .muted{opacity:.9;font-size:13px}
+  .stageList{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .stage{display:flex;justify-content:space-between;padding:8px;border-radius:8px;background:rgba(255,255,255,0.03);cursor:pointer}
+  .stage.locked{opacity:.45;cursor:not-allowed}
+
+  .gameArea{position:relative;min-height:520px;border-radius:12px;overflow:hidden}
+  .topBar{display:flex;justify-content:space-between;align-items:center;padding:10px;background:linear-gradient(180deg,rgba(255,255,255,0.03),transparent)}
+  .questionCard{position:absolute;inset:60px 40px 40px;border-radius:12px;padding:18px;background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(0,0,0,0.2));backdrop-filter:blur(4px);display:flex;flex-direction:column}
+  .choices{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+  .choice{padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);cursor:pointer;background:linear-gradient(180deg,transparent,rgba(255,255,255,0.01));transition:transform .12s,opacity .12s}
+  .choice:hover{transform:translateY(-4px)}
+  .choice.correct{outline:3px solid rgba(62,194,255,0.28)}
+  .choice.wrong{opacity:.55}
+  .hint{font-size:13px;opacity:.9;margin-top:8px}
+  .progress{height:10px;background:rgba(255,255,255,0.06);border-radius:8px;overflow:hidden}
+  .progress > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#7beaff);width:100%}
+
+  .footerRules{font-size:13px;opacity:.95}
+  .small{font-size:13px}
+
+  @media(max-width:900px){main{grid-template-columns:1fr}header{justify-content:center}}
+</style>
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <!-- Logo que mandó el usuario -->
+      <img src="logo.jpg" alt="User Logo">
+      <div>
+        <h1>Grammar Gauntlet</h1>
+        <div class="slogan">Conquer tenses. Master meaning. Win the Gauntlet.</div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <aside class="panel left">
+      <div class="instructions">
+        <h2>Presentation (Game Brief)</h2>
+        <p class="muted">Grammar Gauntlet is an interactive HTML5 educational game to practice tenses, verbs, adjectives and reading. Each stage has 5 questions. You must get at least <strong>3/5</strong> correct and finish before time runs out to unlock the next stage.</p>
+      </div>
+
+      <div class="scoreBox">
+        <div>Player: <strong id="playerName">Student</strong></div>
+        <div id="totalScore">Score: 0</div>
+      </div>
+
+      <div style="display:flex;gap:8px">
+        <button class="startBtn" id="btnStart">Start Stage</button>
+        <button class="startBtn" id="btnPause" disabled>Pause</button>
+        <button class="startBtn" id="btnReset">Reset Game</button>
+      </div>
+
+      <div style="margin-top:12px">
+        <h3>Stages (Rubric)</h3>
+        <div class="stageList" id="stages"></div>
+      </div>
+
+      <div style="margin-top:12px">
+        <h3>Grading (For Teacher)</h3>
+        <ul class="small">
+          <li>Name in English — 20%</li>
+          <li>Presentation — 20%</li>
+          <li>Logo & Slogan — 20%</li>
+          <li>Originality — 20%</li>
+          <li>Creativity — 20%</li>
+        </ul>
+      </div>
+    </aside>
+
+    <section class="panel gameArea">
+      <div class="topBar">
+        <div id="stageName">Stage: —</div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <div id="timer">Time: 60</div>
+          <div class="progress" style="width:140px"><i id="progressBar" style="width:100%"></i></div>
+        </div>
+      </div>
+
+      <div id="questionCard" class="questionCard" aria-live="polite">
+        <h2 id="questionTitle">Welcome to Grammar Gauntlet</h2>
+        <div id="questionText">Press <strong>Start Stage</strong> to begin the current stage.</div>
+
+        <div class="choices" id="choices"></div>
+
+        <div style="display:flex;justify-content:space-between;margin-top:14px;align-items:center">
+          <div id="feedback" style="font-weight:700"></div>
+          <div>
+            <button class="startBtn" id="nextBtn" disabled>Next</button>
+            <button class="startBtn" id="retryBtn" style="display:none;background:#ffd166;color:#001219">Retry Stage</button>
+            <button class="startBtn" id="exportBtn" style="background:#9be7ff;color:#001219">Export</button>
+          </div>
+        </div>
+
+        <div class="hint" id="hint"></div>
+      </div>
+
+      <div style="position:absolute;right:18px;bottom:18px;padding:10px;background:var(--glass);border-radius:10px;text-align:left;max-width:360px">
+        <div class="footerRules small">
+          <strong>Rules</strong>
+          <ol>
+            <li>Each stage: 60 seconds, 5 questions.</li>
+            <li>Correct answer: +20 points. Wrong: -5s penalty. Max 2 attempts per question.</li>
+            <li><strong>Pass rule:</strong> At least 3 correct out of 5 AND time did not run out.</li>
+            <li>Stages unlock in order. Start each stage with the <em>Start Stage</em> button.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<script>
+/* ---------- Data ---------- */
+const STAGES = [
+  {id:'progressive', name:'Progressive (Present Continuous)', topic:'Progressive'},
+  {id:'simple', name:'Present Simple', topic:'Present Simple'},
+  {id:'pastSimple', name:'Past Simple', topic:'Past Simple'},
+  {id:'futureSimple', name:'Future Simple', topic:'Future Simple'},
+  {id:'futureIdiomatic', name:'Future Idiomatic', topic:'Future Idiomatic'},
+  {id:'verbs', name:'Verbs & Forms', topic:'Verbs'},
+  {id:'adjectives', name:'Adjectives & Order', topic:'Adjectives'},
+  {id:'reading', name:'Reading Comprehension', topic:'Reading'},
+  {id:'phrases', name:'Useful Phrases', topic:'Phrases'}
+];
+
+const QUESTIONS = {
+  progressive:[
+    {q:'She ___ (study) for the exam right now.', choices:['is studying','studies','was studying','will study'], a:0},
+    {q:'They ___ (not/play) at the moment.', choices:['are not playing','do not play','did not play','will not play'], a:0},
+    {q:'I ___ (watch) a movie now.', choices:['am watching','I watch','I watched','I will watch'], a:0}
+  ],
+  simple:[
+    {q:'He ___ to school every day.', choices:['goes','is going','went','will go'], a:0},
+    {q:'Water ___ at 100°C.', choices:['boils','is boiling','boiled','will boil'], a:0}
+  ],
+  pastSimple:[
+    {q:'She ___ last year. (graduate)', choices:['graduated','graduates','is graduating','will graduate'], a:0},
+    {q:'They ___ a movie yesterday.', choices:['watched','watch','are watching','will watch'], a:0}
+  ],
+  futureSimple:[
+    {q:'I think he ___ the job tomorrow.', choices:['will get','gets','got','is getting'], a:0},
+    {q:'They ___ visit us next week.', choices:['will','are','were','have'], a:0}
+  ],
+  futureIdiomatic:[
+    {q:'I ___ (going to) call you later.', choices:['am going to','will','went to','was going to'], a:0},
+    {q:'Look at those clouds — it ___ rain.', choices:['is going to','will','did','does'], a:0}
+  ],
+  verbs:[
+    {q:'Choose the past participle of "write".', choices:['written','wrote','writing','writes'], a:0},
+    {q:'She ___ three dogs.', choices:['has','have','had','is having'], a:0}
+  ],
+  adjectives:[
+    {q:'Correct order: "A ___ car"', choices:['red small','small red','redly small','smally red'], a:1},
+    {q:'Comparative of "fast":', choices:['faster','more fast','fastest','most fast'], a:0}
+  ],
+  reading:[
+    {q:'The girl bought a book about space. What did she buy?', choices:['a book about space','a pencil','a toy','a dress'], a:0},
+    {q:'The museum opens at 9. When can you enter?', choices:['at 9','at 7','at 12','at 5'], a:0}
+  ],
+  phrases:[
+    {q:'Which phrase means to be late?', choices:['to miss the boat','to break a leg','to hit the hay','to bite the bullet'], a:0},
+    {q:'Morning greeting:', choices:['Good morning','Good night','See you','Take care'], a:0}
+  ]
+};
+
+/* ---------- Config & State ---------- */
+const MAX_ATTEMPTS = 2;
+const PASS_THRESHOLD = 3; // 3 out of 5 or more to pass
+const STAGE_TIME = 60; // seconds
+
+let currentStageIndex = 0;
+let totalScore = 0;
+let stageScore = 0;
+let correctCount = 0;
+
+let timeLeft = STAGE_TIME;
+let timerInterval = null;
+let timeUp = false;
+
+let questionIndex = 0;
+let currentQuestions = [];
+let startedStage = false;
+let answered = false;
+let attempts = 0;
+
+/* ---------- DOM refs ---------- */
+const stagesEl = document.getElementById('stages');
+const btnStart = document.getElementById('btnStart');
+const btnPause = document.getElementById('btnPause');
+const btnReset = document.getElementById('btnReset');
+const btnNext = document.getElementById('nextBtn');
+const btnRetry = document.getElementById('retryBtn');
+const btnExport = document.getElementById('exportBtn');
+
+const stageNameEl = document.getElementById('stageName');
+const timerEl = document.getElementById('timer');
+const progressBar = document.getElementById('progressBar');
+const totalScoreEl = document.getElementById('totalScore');
+
+const questionTitle = document.getElementById('questionTitle');
+const questionText = document.getElementById('questionText');
+const choicesEl = document.getElementById('choices');
+const feedbackEl = document.getElementById('feedback');
+const hintEl = document.getElementById('hint');
+
+/* ---------- Helpers ---------- */
+function shuffleArray(arr){ return arr.slice().sort(()=>Math.random()-0.5) }
+function clamp(n,min,max){ return Math.max(min,Math.min(max,n)) }
+
+/* ---------- UI init ---------- */
+function renderStages(){
+  stagesEl.innerHTML='';
+  STAGES.forEach((s,i)=>{
+    const d = document.createElement('div');
+    d.className = 'stage' + (i>currentStageIndex ? ' locked' : '');
+    d.innerHTML = `<div><strong>${s.name}</strong></div><div>${i<=currentStageIndex?'Unlocked':'Locked'}</div>`;
+    d.onclick = ()=>{ if(i<=currentStageIndex) selectStage(i); };
+    stagesEl.appendChild(d);
+  });
+}
+
+function updateStageUI(){
+  stageNameEl.textContent = `Stage: ${STAGES[currentStageIndex].name}`;
+}
+
+/* ---------- Stage lifecycle ---------- */
+function prepareStage(){
+  // reset per-stage state
+  clearInterval(timerInterval); timerInterval = null;
+  timeLeft = STAGE_TIME; timeUp = false;
+  questionIndex = 0; startedStage = false; answered = false; attempts = 0;
+  stageScore = 0; correctCount = 0;
+
+  timerEl.textContent = `Time: ${timeLeft}`;
+  progressBar.style.width = '100%';
+  totalScoreEl.textContent = `Score: ${totalScore}`;
+
+  // get 5 random questions for this stage (if less available, repeat allowed)
+  const bank = QUESTIONS[STAGES[currentStageIndex].id] || [];
+  const pool = shuffleArray(bank);
+  // if pool < 5, repeat items safely
+  currentQuestions = [];
+  for(let i=0;i<5;i++) currentQuestions.push(pool[i % pool.length] || {q:'No question',choices:['-'],a:0});
+
+  showQuestion();
+  btnStart.disabled = false;
+  btnPause.disabled = true;
+  btnNext.disabled = true;
+  btnRetry.style.display = 'none';
+  feedbackEl.textContent='';
+  hintEl.textContent='';
+}
+
+function startTimer(){
+  if(timerInterval) return;
+  timerInterval = setInterval(()=>{
+    timeLeft--;
+    timerEl.textContent = `Time: ${timeLeft}`;
+    progressBar.style.width = clamp((timeLeft / STAGE_TIME) * 100, 0, 100) + '%';
+
+    if(timeLeft <= 0){
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timeUp = true;
+      startedStage = false;
+      hintEl.textContent = '';
+      feedbackEl.textContent = "Time's up! Stage failed. Use 'Retry Stage' or 'Reset Game'.";
+      disableChoices();
+      btnNext.disabled = true;
+      btnRetry.style.display = 'inline-block';
+    }
+  },1000);
+}
+
+function startStage(){
+  if(startedStage) return;
+  startedStage = true;
+  btnStart.disabled = true;
+  btnPause.disabled = false;
+  btnRetry.style.display = 'none';
+  feedbackEl.textContent = '';
+  enableChoices();
+  startTimer();
+}
+
+function pauseStage(){
+  if(!startedStage) return;
+  if(timerInterval){ clearInterval(timerInterval); timerInterval = null; btnPause.textContent='Resume'; }
+  else { startTimer(); btnPause.textContent='Pause'; }
+}
+
+function retryStage(){
+  // retry same stage fresh (keeps totalScore but empties stage accumulators)
+  clearInterval(timerInterval);
+  timerInterval = null;
+  timeLeft = STAGE_TIME; timeUp = false;
+  questionIndex = 0; startedStage = false; answered = false; attempts = 0;
+  stageScore = 0; correctCount = 0;
+  timerEl.textContent = `Time: ${timeLeft}`;
+  progressBar.style.width = '100%';
+  btnStart.disabled = false;
+  btnPause.disabled = true;
+  btnNext.disabled = true;
+  btnRetry.style.display = 'none';
+  feedbackEl.textContent = 'Retry the stage when ready.';
+  currentQuestions = shuffleArray(currentQuestions);
+  showQuestion();
+}
+
+/* ---------- Question UI ---------- */
+function showQuestion(){
+  const q = currentQuestions[questionIndex];
+  if(!q){
+    evaluateStage();
+    return;
+  }
+  questionTitle.textContent = `Q${questionIndex+1} — ${STAGES[currentStageIndex].topic}`;
+  questionText.textContent = q.q;
+  choicesEl.innerHTML = '';
+  feedbackEl.textContent = '';
+  hintEl.textContent = `Attempts left: ${MAX_ATTEMPTS - attempts}`;
+  answered = false;
+  attempts = 0;
+  btnNext.disabled = true;
+
+  q.choices.forEach((c, idx)=>{
+    const btn = document.createElement('div');
+    btn.className = 'choice';
+    btn.tabIndex = 0;
+    btn.textContent = `${idx+1}. ${c}`;
+    btn.onclick = ()=> handleChoiceClick(idx, q, btn);
+    choicesEl.appendChild(btn);
+  });
+
+  if(startedStage && !timeUp) enableChoices();
+  else disableChoices();
+}
+
+function enableChoices(){
+  document.querySelectorAll('.choice').forEach(n=>{
+    n.style.pointerEvents = 'auto';
+    n.style.opacity = '1';
+  });
+}
+
+function disableChoices(){
+  document.querySelectorAll('.choice').forEach(n=>{
+    n.style.pointerEvents = 'none';
+    n.style.opacity = '0.6';
+  });
+}
+
+/* ---------- Answer handling ---------- */
+function handleChoiceClick(choiceIdx, q, btnEl){
+  if(!startedStage || timeUp) return;
+
+  // disable all while processing
+  disableChoices();
+
+  if(choiceIdx === q.a){
+    btnEl.classList.add('correct');
+    feedbackEl.textContent = 'Correct! +20';
+    stageScore += 20;
+    totalScore += 20;
+    correctCount += 1;
+    answered = true;
+    btnNext.disabled = false;
+    totalScoreEl.textContent = `Score: ${totalScore}`;
+  } else {
+    btnEl.classList.add('wrong');
+    attempts++;
+    timeLeft = Math.max(0, timeLeft - 5);
+    timerEl.textContent = `Time: ${timeLeft}`;
+    progressBar.style.width = clamp((timeLeft / STAGE_TIME) * 100, 0, 100) + '%';
+    feedbackEl.textContent = 'Wrong! -5s';
+    hintEl.textContent = `Attempts left: ${MAX_ATTEMPTS - attempts}`;
+    if(attempts < MAX_ATTEMPTS && !timeUp){
+      // re-enable other choices (not the wrong one)
+      setTimeout(()=>{
+        document.querySelectorAll('.choice').forEach((n, idx)=>{
+          if(idx !== choiceIdx){ n.style.pointerEvents = 'auto'; n.style.opacity = '1'; }
+        });
+      },450);
+    } else {
+      // exhausted attempts: reveal correct and allow next
+      document.querySelectorAll('.choice').forEach((n, idx)=>{
+        n.style.pointerEvents = 'none';
+        if(idx === q.a) n.classList.add('correct');
+      });
+      answered = true;
+      btnNext.disabled = false;
+    }
+  }
+}
+
+/* ---------- Navigation ---------- */
+function nextQuestion(){
+  if(!answered) return;
+  questionIndex++;
+  if(questionIndex >= currentQuestions.length){
+    evaluateStage();
+    return;
+  }
+  showQuestion();
+}
+
+function evaluateStage(){
+  // if time ran out, already handled in timer; ensure no advance
+  if(timeUp){
+    feedbackEl.textContent = "Stage failed (time). Press Retry Stage.";
+    btnRetry.style.display = 'inline-block';
+    btnNext.disabled = true;
+    disableChoices();
+    return;
+  }
+
+  // pass condition: at least PASS_THRESHOLD correct and timeUp == false
+  if(correctCount >= PASS_THRESHOLD){
+    feedbackEl.textContent = `Stage passed! Score this stage: ${stageScore} (Correct ${correctCount}/5)`;
+    // unlock next stage (but don't start it)
+    unlockNextStage();
+  } else {
+    feedbackEl.textContent = `Stage failed. Correct ${correctCount}/5 — need ${PASS_THRESHOLD}.`;
+    btnRetry.style.display = 'inline-block';
+    btnNext.disabled = true;
+    disableChoices();
+  }
+}
+
+function unlockNextStage(){
+  if(currentStageIndex < STAGES.length - 1){
+    currentStageIndex++;
+    renderStages();
+    updateStageUI();
+    // prepare new stage but do not start it
+    prepareStage();
+    feedbackEl.textContent += ' Next stage unlocked. Press Start Stage to play it.';
+  } else {
+    showFinalSummary();
+  }
+}
+
+function showFinalSummary(){
+  clearInterval(timerInterval);
+  timerInterval = null;
+  startedStage = false;
+  questionTitle.textContent = 'Game Complete';
+  questionText.textContent = `Final Score: ${totalScore}. You finished all stages.`;
+  choicesEl.innerHTML = '<div style="padding:10px;border-radius:8px;background:rgba(255,255,255,0.02)">Well done!</div>';
+  btnNext.disabled = true;
+  btnStart.disabled = true;
+  btnPause.disabled = true;
+  btnRetry.style.display = 'none';
+}
+
+/* ---------- Reset / Export ---------- */
+function resetGame(){
+  if(timerInterval) clearInterval(timerInterval);
+  timerInterval = null;
+  currentStageIndex = 0;
+  totalScore = 0;
+  stageScore = 0;
+  correctCount = 0;
+  timeLeft = STAGE_TIME;
+  timeUp = false;
+  questionIndex = 0;
+  startedStage = false;
+  answered = false;
+  attempts = 0;
+  updateStageUI();
+  renderStages();
+  prepareStage();
+}
+
+function exportResults(){
+  const summary = `Grammar Gauntlet Results\nPlayer: Student\nStage reached: ${STAGES[currentStageIndex].name}\nTotal score: ${totalScore}\n`;
+  const blob = new Blob([summary],{type:'text/plain'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'grammar_gauntlet_results.txt';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ---------- Events & Keyboard ---------- */
+btnStart.addEventListener('click', ()=> startStage());
+btnPause.addEventListener('click', ()=> pauseStage());
+btnReset.addEventListener('click', ()=> resetGame());
+btnNext.addEventListener('click', ()=> nextQuestion());
+btnRetry.addEventListener('click', ()=> retryStage());
+btnExport.addEventListener('click', ()=> exportResults());
+
+document.addEventListener('keydown', (e)=>{
+  if(['1','2','3','4'].includes(e.key)){
+    const idx = parseInt(e.key)-1;
+    const choices = document.querySelectorAll('.choice');
+    if(choices[idx]) choices[idx].click();
+  }
+  if(e.key === 'n') nextQuestion();
+  if(e.key === 'r') retryStage();
+});
+
+/* ---------- Init ---------- */
+renderStages();
+updateStageUI();
+prepareStage();
+
+</script>
+</body>
+</html>
